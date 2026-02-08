@@ -1,0 +1,39 @@
+.drop-zone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  transition: background 0.2s ease;
+  cursor: default;
+}
+
+.drop-zone .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.drop-zone.drag-over {
+  background: rgba(0, 229, 255, 0.12);
+}
+.dz-icon {
+  font-size: 48px;
+  opacity: 0.4;
+}
+.dz-title {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.dz-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.6;
+}
