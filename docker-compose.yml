@@ -1,0 +1,45 @@
+version: "3.8"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - model_cache:/app/models
+    environment:
+      - SA_DATA_DIR=/app/data
+      - SA_UPLOADS_DIR=/app/data/uploads
+      - SA_EXPORTS_DIR=/app/data/exports
+      - SA_MODELS_DIR=/app/models
+      - SA_ML_MODE=auto
+      - SA_GPU_PREFERENCE=auto
+      - SA_FRONTEND_URL=http://localhost:3000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  model_cache:

@@ -25,3 +25,21 @@ dist-ssr
 
 # Playwright artifacts
 .playwright-mcp/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Backend data
+backend/data/
+backend/test_data/
+
+# Environment
+.env
+*.db

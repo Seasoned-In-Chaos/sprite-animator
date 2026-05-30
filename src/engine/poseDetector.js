@@ -9,19 +9,45 @@ import { J, Skeleton } from './skeleton';
 
 let detector = null;
 let modelLoaded = false;
+let backendReady = false;
 
-export async function loadPoseModel(onProgress) {
-  if (modelLoaded) return true;
+async function ensureBackend(onProgress) {
+  if (backendReady) return true;
+  const backends = ['webgpu', 'webgl', 'cpu'];
+  for (const be of backends) {
+    try {
+      tf.setBackend(be);
+      await tf.ready();
+      onProgress?.(`TF.js backend: ${be}`);
+      backendReady = true;
+      return true;
+    } catch {
+      continue;
+    }
+  }
+  onProgress?.('No TF.js backend available');
+  return false;
+}
+
+const MODEL_TYPE_MAP = {
+  'movenet-lightning': 'SINGLEPOSE_LIGHTNING',
+  'movenet-thunder': 'SINGLEPOSE_THUNDER',
+};
+
+export async function loadPoseModel(onProgress, modelId = 'movenet-lightning') {
+  const requestedType = MODEL_TYPE_MAP[modelId] || 'SINGLEPOSE_LIGHTNING';
+  if (modelLoaded && detector) return true;
 
   try {
     onProgress?.('Loading TF.js backend…');
-    await tf.ready();
+    const backendOk = await ensureBackend(onProgress);
+    if (!backendOk) return false;
 
-    onProgress?.('Loading MoveNet model…');
+    onProgress?.(`Loading MoveNet ${modelId === 'movenet-thunder' ? 'Thunder' : 'Lightning'} model…`);
     detector = await poseDetection.createDetector(
       poseDetection.SupportedModels.MoveNet,
       {
-        modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+        modelType: poseDetection.movenet.modelType[requestedType],
       }
     );
 

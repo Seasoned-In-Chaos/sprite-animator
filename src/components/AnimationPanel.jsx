@@ -1,47 +1,92 @@
-import { useAppState } from '../context/AppContext';
-import { useAppActions } from '../hooks/useAppActions';
+import React, { useRef } from 'react';
+import useAnimationStore from '../stores/useAnimationStore';
+import { usePipeline } from '../hooks/usePipeline';
 import { ALL_CLIPS } from '../engine';
 
 export default function AnimationPanel() {
-  const { state, dispatch } = useAppState();
-  const { selectAnimation, play, pause, stop, stepFrame, seek, setSpeed } = useAppActions();
+  const currentClipName = useAnimationStore((s) => s.currentClipName);
+  const customClips = useAnimationStore((s) => s.customClips);
+  const playing = useAnimationStore((s) => s.playing);
+  const normTime = useAnimationStore((s) => s.normTime);
+  const speed = useAnimationStore((s) => s.speed);
+  const {
+    selectAnimation,
+    animatorPlay,
+    animatorPause,
+    animatorStop,
+    animatorSeek,
+    animatorStepFrame,
+    animatorSetSpeed,
+    importClip,
+    exportClip,
+  } = usePipeline();
+  const fileInputRef = useRef(null);
 
-  if (state.stage !== 'ready') return null;
+  const handleImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const clip = importClip(ev.target.result);
+      if (clip) selectAnimation(clip.name);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   return (
-    <aside className="panel right">
-      {/* Animation selector */}
+    <div className="animation-panel-content">
       <div className="panel-section">
-        <h2>Animation</h2>
+        <h3>Clip</h3>
         <select
           className="select"
-          value={state.currentClipName}
+          value={currentClipName}
           onChange={(e) => selectAnimation(e.target.value)}
         >
-          {ALL_CLIPS.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Playback controls */}
-      <div className="panel-section">
-        <h3>Playback</h3>
-        <div className="control-row">
-          <button className="btn icon" onClick={() => stepFrame(-1)} title="Step back">⏮</button>
-          {state.playing ? (
-            <button className="btn icon" onClick={pause} title="Pause">⏸</button>
-          ) : (
-            <button className="btn icon" onClick={play} title="Play">▶</button>
+          <optgroup label="Built-in">
+            {ALL_CLIPS.map((c) => (
+              <option key={c.name} value={c.name}>{c.label}</option>
+            ))}
+          </optgroup>
+          {customClips.length > 0 && (
+            <optgroup label="Custom">
+              {customClips.map((c) => (
+                <option key={c.name} value={c.name}>{c.label || c.name}</option>
+              ))}
+            </optgroup>
           )}
-          <button className="btn icon" onClick={stop} title="Stop">⏹</button>
-          <button className="btn icon" onClick={() => stepFrame(1)} title="Step forward">⏭</button>
+        </select>
+        <div className="clip-actions">
+          <button className="btn ghost small" onClick={() => exportClip(currentClipName)} title="Export clip as JSON">
+            Export Clip
+          </button>
+          <button className="btn ghost small" onClick={() => fileInputRef.current?.click()} title="Import clip from JSON">
+            Import Clip
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleImport}
+            hidden
+          />
         </div>
       </div>
 
-      {/* Timeline */}
+      <div className="panel-section">
+        <h3>Playback</h3>
+        <div className="control-row">
+          <button className="btn icon" onClick={() => animatorStepFrame(-1)} title="Step back">⏮</button>
+          {playing ? (
+            <button className="btn icon" onClick={animatorPause} title="Pause">⏸</button>
+          ) : (
+            <button className="btn icon" onClick={animatorPlay} title="Play">▶</button>
+          )}
+          <button className="btn icon" onClick={animatorStop} title="Stop">⏹</button>
+          <button className="btn icon" onClick={() => animatorStepFrame(1)} title="Step forward">⏭</button>
+        </div>
+      </div>
+
       <div className="panel-section">
         <h3>Timeline</h3>
         <input
@@ -50,13 +95,12 @@ export default function AnimationPanel() {
           min={0}
           max={1}
           step={0.001}
-          value={state.normTime || 0}
-          onChange={(e) => seek(parseFloat(e.target.value))}
+          value={normTime || 0}
+          onChange={(e) => animatorSeek(parseFloat(e.target.value))}
         />
-        <span className="time-label">{((state.normTime || 0) * 100).toFixed(0)}%</span>
+        <span className="time-label">{((normTime || 0) * 100).toFixed(0)}%</span>
       </div>
 
-      {/* Speed */}
       <div className="panel-section">
         <h3>Speed</h3>
         <div className="speed-row">
@@ -66,12 +110,12 @@ export default function AnimationPanel() {
             min={0.1}
             max={3}
             step={0.1}
-            value={state.speed}
-            onChange={(e) => setSpeed(parseFloat(e.target.value))}
+            value={speed}
+            onChange={(e) => animatorSetSpeed(parseFloat(e.target.value))}
           />
-          <span className="speed-label">{state.speed.toFixed(1)}×</span>
+          <span className="speed-label">{speed.toFixed(1)}×</span>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

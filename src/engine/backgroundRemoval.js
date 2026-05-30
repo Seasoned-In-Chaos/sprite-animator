@@ -10,6 +10,25 @@ import * as bodySegmentation from '@tensorflow-models/body-segmentation';
 
 let segmenter = null;
 let loading = false;
+let backendReady = false;
+
+async function ensureBackend(onProgress) {
+  if (backendReady) return true;
+  const backends = ['webgpu', 'webgl', 'cpu'];
+  for (const be of backends) {
+    try {
+      tf.setBackend(be);
+      await tf.ready();
+      onProgress?.(`TF.js backend: ${be}`);
+      backendReady = true;
+      return true;
+    } catch {
+      continue;
+    }
+  }
+  onProgress?.('No TF.js backend available');
+  return false;
+}
 
 /**
  * Load the segmentation model.
@@ -22,7 +41,11 @@ export async function loadSegmenter(onProgress) {
 
   try {
     onProgress?.('Loading TF.js backend…');
-    await tf.ready();
+    const backendOk = await ensureBackend(onProgress);
+    if (!backendOk) {
+      loading = false;
+      return false;
+    }
 
     onProgress?.('Loading body segmentation model…');
 
