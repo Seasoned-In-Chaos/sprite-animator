@@ -33,6 +33,7 @@ export function usePipeline() {
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
 
       projectStore.setOriginalImage(img);
+      projectStore.setOriginalFile(file);
 
       if (!useProjectStore.getState().currentProject) {
         const projectName = file.name.replace(/\.[^.]+$/, '');

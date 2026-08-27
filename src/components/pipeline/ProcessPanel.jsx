@@ -8,7 +8,7 @@ import ModelSelector from '../ModelSelector';
 
 export default function ProcessPanel() {
   const { stage, mode, stepStatus, progress, statusMessage } = usePipelineStore();
-  const { originalImage, cleanImage, joints, jointSource } = useProjectStore();
+  const { originalImage, originalFile, cleanImage, joints, jointSource } = useProjectStore();
 
   if (!['bg_removal', 'pose_detection'].includes(stage)) return null;
 
@@ -27,6 +27,7 @@ export default function ProcessPanel() {
       {stage === 'pose_detection' && (
         <PoseDetectionSection
           originalImage={originalImage}
+          originalFile={originalFile}
           joints={joints}
           jointSource={jointSource}
           progress={progress}
@@ -142,7 +143,7 @@ function BGRemovalSection({ originalImage, cleanImage, progress, statusMessage, 
   );
 }
 
-function PoseDetectionSection({ originalImage, joints, jointSource, progress, statusMessage, mode, stepStatus }) {
+function PoseDetectionSection({ originalImage, originalFile, joints, jointSource, progress, statusMessage, mode, stepStatus }) {
   const [running, setRunning] = React.useState(false);
   const [showModels, setShowModels] = React.useState(false);
   const [selectedModel, setSelectedModel] = React.useState('auto');
@@ -153,9 +154,10 @@ function PoseDetectionSection({ originalImage, joints, jointSource, progress, st
     setRunning(true);
     try {
       const result = await detectPoseAuto(
-        originalImage, null,
+        originalImage, originalFile,
         (msg, pct) => usePipelineStore.getState().setProgress(pct, msg),
-        poseMethod
+        poseMethod,
+        selectedModel === 'auto' ? null : selectedModel
       );
       if (result && result.joints) {
         const mapped = result.joints.map((j) => ({ x: j.x, y: j.y }));
@@ -169,7 +171,7 @@ function PoseDetectionSection({ originalImage, joints, jointSource, progress, st
     } finally {
       setRunning(false);
     }
-  }, [originalImage, poseMethod]);
+  }, [originalImage, originalFile, poseMethod, selectedModel]);
 
   const handleDefault = () => {
     if (!originalImage) return;

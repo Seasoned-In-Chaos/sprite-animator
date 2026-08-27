@@ -11,6 +11,7 @@ import useRigStore from '../stores/useRigStore';
 export default function RigPanel() {
   const joints = useProjectStore((s) => s.joints);
   const originalImage = useProjectStore((s) => s.originalImage);
+  const originalFile = useProjectStore((s) => s.originalFile);
   const cleanImage = useProjectStore((s) => s.cleanImage);
   const showSkeleton = useAnimationStore((s) => s.showSkeleton);
   const showMesh = useAnimationStore((s) => s.showMesh);
@@ -22,7 +23,7 @@ export default function RigPanel() {
     setDetecting(true);
     try {
       await checkServerML();
-      const result = await detectPoseAuto(originalImage, null, (msg, pct) => {
+      const result = await detectPoseAuto(originalImage, originalFile, (msg, pct) => {
         usePipelineStore.getState().setProgress(pct, msg);
       });
       let newJoints = null;
@@ -45,7 +46,7 @@ export default function RigPanel() {
     } finally {
       setDetecting(false);
     }
-  }, [originalImage, cleanImage]);
+  }, [originalImage, originalFile, cleanImage]);
 
   const rebuildRig = useCallback(() => {
     if (!joints) return;

@@ -1,116 +1,65 @@
 #!/usr/bin/env python3
-"""Download ML models for server-side inference."""
+"""Download the server-side MoveNet model."""
 
-import sys
+import shutil
+import argparse
 from pathlib import Path
+from urllib.request import Request, urlopen
+
+import onnxruntime as ort
+
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "data" / "models"
-
 MODELS = {
-    "movenet_singlepose_lightning_4.onnx": (
-        "https://tfhub.dev/tensorflow/lite-model/movenet/singlepose/lightning/v4/1?lite-format=tflite",
-        "MoveNet SinglePose Lightning v4 (TFLite -> will be converted to ONNX)",
-    ),
+    "movenet-onnx": {
+        "filename": "movenet_singlepose_lightning_4.onnx",
+        "url": "https://huggingface.co/Xenova/movenet-singlepose-lightning/resolve/main/onnx/model.onnx?download=true",
+    },
+    "movenet-onnx-fp16": {
+        "filename": "movenet_singlepose_lightning_4_fp16.onnx",
+        "url": "https://huggingface.co/Xenova/movenet-singlepose-lightning/resolve/main/onnx/model_fp16.onnx?download=true",
+    },
+    "movenet-onnx-int8": {
+        "filename": "movenet_singlepose_lightning_4_int8.onnx",
+        "url": "https://huggingface.co/Xenova/movenet-singlepose-lightning/resolve/main/onnx/model_int8.onnx?download=true",
+    },
 }
 
 
-def download_models() -> None:
+def download_movenet(model_id: str) -> None:
+    model_info = MODELS[model_id]
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    model_path = MODELS_DIR / model_info["filename"]
+    temp_path = model_path.with_suffix(".download")
 
-    print("=" * 60)
-    print("Sprite Animator - Model Downloader")
-    print("=" * 60)
+    if model_path.exists() and model_path.stat().st_size > 1_000_000:
+        print(f"MoveNet already exists: {model_path}")
+        return
 
-    print("\n[1/2] Downloading MoveNet Lightning ONNX model...")
-    movenet_path = MODELS_DIR / "movenet_singlepose_lightning_4.onnx"
-
-    if movenet_path.exists():
-        print(f"  Already exists: {movenet_path}")
-    else:
-        try:
-            import onnx
-            from onnx import helper, numpy_helper
-            import numpy as np
-            import urllib.request
-
-            tflite_url = "https://storage.googleapis.com/movenet-2d2227f7-8421-4e4f-a0a3-1cc8b71ab2ef/movenet_singlepose_lightning_4.tflite"
-            print(f"  Downloading TFLite model...")
-            tflite_path = MODELS_DIR / "movenet_singlepose_lightning_4.tflite"
-            urllib.request.urlretrieve(tflite_url, str(tflite_path))
-            print(f"  Downloaded: {tflite_path}")
-
-            try:
-                import tf2onnx
-                print("  Converting TFLite -> ONNX via tf2onnx...")
-                import subprocess
-                result = subprocess.run(
-                    [
-                        sys.executable, "-m", "tf2onnx.convert",
-                        "--tflite", str(tflite_path),
-                        "--output", str(movenet_path),
-                        "--opset", "13",
-                    ],
-                    capture_output=True, text=True,
-                )
-                if result.returncode == 0:
-                    print(f"  Converted: {movenet_path}")
-                    tflite_path.unlink()
-                else:
-                    print(f"  tf2onnx conversion failed: {result.stderr[:200]}")
-                    print("  Creating ONNX from TFLite interpreter directly...")
-                    _convert_tflite_to_onnx(tflite_path, movenet_path)
-                    tflite_path.unlink()
-            except ImportError:
-                print("  tf2onnx not available. Trying direct conversion...")
-                _convert_tflite_to_onnx(tflite_path, movenet_path)
-                tflite_path.unlink()
-
-        except Exception as e:
-            print(f"  Error: {e}")
-            print("  You can manually download the MoveNet ONNX model and place it at:")
-            print(f"  {movenet_path}")
-            print("  Alternatively, the app will use browser-side TF.js as fallback.")
-
-    print("\n[2/2] REMBG U2-Net model...")
-    print("  REMBG downloads its model automatically on first use.")
-    print("  No manual download needed.")
-
-    print("\n" + "=" * 60)
-    print("Done! Models are in:", MODELS_DIR)
-    for p in MODELS_DIR.iterdir():
-        size_mb = p.stat().st_size / (1024 * 1024)
-        print(f"  - {p.name} ({size_mb:.1f} MB)")
-    print("=" * 60)
-
-
-def _convert_tflite_to_onnx(tflite_path: Path, onnx_path: Path) -> None:
-    """Fallback: try using the TFLite model directly via ONNX Runtime's
-    built-in TFLite converter, or create a minimal ONNX wrapper."""
+    print(f"Downloading {model_id}...")
     try:
-        import onnxruntime as ort
-        import numpy as np
-        import onnx
-        from onnx import helper, TensorProto, numpy_helper
+        request = Request(model_info["url"], headers={"User-Agent": "sprite-animator"})
+        with urlopen(request, timeout=180) as response, temp_path.open("wb") as output:
+            shutil.copyfileobj(response, output)
 
-        print("  Attempting TFLite conversion via onnxruntime...")
+        if temp_path.stat().st_size <= 1_000_000:
+            raise RuntimeError("Downloaded model is unexpectedly small")
 
-        try:
-            from onnxruntime.tools import convert_tflite_to_onnx
-            convert_tflite_to_onnx(str(tflite_path), str(onnx_path))
-            if onnx_path.exists():
-                print(f"  Successfully converted: {onnx_path}")
-                return
-        except (ImportError, Exception):
-            pass
+        print("Validating ONNX model on CPU...")
+        session = ort.InferenceSession(str(temp_path), providers=["CPUExecutionProvider"])
+        input_info = session.get_inputs()[0]
+        output_info = session.get_outputs()[0]
+        print(f"  input: {input_info.name} {input_info.shape} {input_info.type}")
+        print(f"  output: {output_info.name} {output_info.shape} {output_info.type}")
 
-        print("  Creating placeholder ONNX model for testing...")
-        print("  NOTE: For production, install tf2onnx to get proper MoveNet ONNX model.")
-        print("  The browser TF.js fallback will be used until then.")
-
-    except ImportError as e:
-        print(f"  Cannot convert: {e}")
-        print("  Browser TF.js fallback will be used.")
+        temp_path.replace(model_path)
+        print(f"Saved: {model_path} ({model_path.stat().st_size / (1024 * 1024):.1f} MB)")
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
-    download_models()
+    parser = argparse.ArgumentParser(description="Download a server-side MoveNet ONNX variant")
+    parser.add_argument("--model", choices=MODELS, default="movenet-onnx")
+    args = parser.parse_args()
+    download_movenet(args.model)

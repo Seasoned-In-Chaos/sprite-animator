@@ -9,6 +9,7 @@ import { J, Skeleton } from './skeleton';
 
 let detector = null;
 let modelLoaded = false;
+let loadedModelId = null;
 let backendReady = false;
 
 async function ensureBackend(onProgress) {
@@ -36,7 +37,11 @@ const MODEL_TYPE_MAP = {
 
 export async function loadPoseModel(onProgress, modelId = 'movenet-lightning') {
   const requestedType = MODEL_TYPE_MAP[modelId] || 'SINGLEPOSE_LIGHTNING';
-  if (modelLoaded && detector) return true;
+  if (modelLoaded && detector && loadedModelId === modelId) return true;
+
+  if (detector?.dispose) detector.dispose();
+  detector = null;
+  modelLoaded = false;
 
   try {
     onProgress?.('Loading TF.js backend…');
@@ -52,6 +57,7 @@ export async function loadPoseModel(onProgress, modelId = 'movenet-lightning') {
     );
 
     modelLoaded = true;
+    loadedModelId = modelId;
     onProgress?.('Pose model ready.');
     return true;
   } catch (err) {
@@ -143,6 +149,6 @@ export async function detectPose(imageEl) {
   return { joints, avgScore, warnings };
 }
 
-export function isPoseModelLoaded() {
-  return modelLoaded;
+export function isPoseModelLoaded(modelId = null) {
+  return modelLoaded && (!modelId || loadedModelId === modelId);
 }

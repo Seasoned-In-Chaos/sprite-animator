@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getConfig, getMLStatus } from '../../services/api';
+import { downloadMoveNetModel, getConfig, getMLStatus } from '../../services/api';
 import { getAllModels, setModelEnabled, updateServerModels, setConfigData } from '../../services/modelRegistry';
 import usePipelineStore from '../../stores/usePipelineStore';
 
@@ -9,6 +9,8 @@ export default function SettingsDrawer() {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('general');
+  const [downloadingModel, setDownloadingModel] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   useEffect(() => {
     async function load() {
@@ -32,6 +34,22 @@ export default function SettingsDrawer() {
   const handleToggleModel = (modelId, enabled) => {
     setModelEnabled(modelId, enabled);
     setModels(getAllModels());
+  };
+
+  const handleDownloadMoveNet = async (modelId) => {
+    setDownloadingModel(true);
+    setDownloadError('');
+    try {
+      await downloadMoveNetModel(modelId);
+      const nextStatus = await getMLStatus();
+      setMlStatus(nextStatus);
+      updateServerModels(nextStatus);
+      setModels(getAllModels());
+    } catch (e) {
+      setDownloadError(e.message);
+    } finally {
+      setDownloadingModel(false);
+    }
   };
 
   const handleClose = () => {
@@ -141,6 +159,15 @@ export default function SettingsDrawer() {
                     <div className="settings-model-badges">
                       <span className={`model-source-tag ${model.source}`}>{model.source}</span>
                       {model.loaded && <span className="model-loaded-badge">loaded</span>}
+                      {model.source === 'server' && model.type === 'pose_detection' && (
+                        <button
+                          className="model-select-btn"
+                          onClick={() => handleDownloadMoveNet(model.id)}
+                          disabled={downloadingModel}
+                        >
+                          {downloadingModel ? 'Downloading…' : model.serverStatus === 'available' || model.loaded ? 'Download again' : 'Download'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -166,6 +193,7 @@ export default function SettingsDrawer() {
               </div>
             </div>
           )}
+          {downloadError && <div className="model-download-error">{downloadError}</div>}
         </div>
       </div>
     </div>

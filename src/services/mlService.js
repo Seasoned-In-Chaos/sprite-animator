@@ -125,9 +125,9 @@ export async function removeBg(fileOrImage, onProgress, method = 'auto', opts = 
   throw new Error('Cannot process this input type');
 }
 
-export async function detectPoseServer(file, onProgress) {
+export async function detectPoseServer(file, onProgress, modelId = 'movenet-onnx') {
   return new Promise((resolve, reject) => {
-    fetchSSE('/api/ml/detect-pose', file, {
+    fetchSSE(`/api/ml/detect-pose?model=${encodeURIComponent(modelId)}`, file, {
       onProgress: (data) => {
         if (onProgress) onProgress(data.message, data.progress);
       },
@@ -139,7 +139,7 @@ export async function detectPoseServer(file, onProgress) {
 
 export async function detectPoseBrowser(image, onProgress, modelId = 'movenet-lightning') {
   if (onProgress) onProgress('Loading browser pose model...', 10);
-  if (!isPoseModelLoaded()) {
+  if (!isPoseModelLoaded(modelId)) {
     await loadPoseModel(
       (msg) => { if (onProgress) onProgress(msg, 30); },
       modelId
@@ -156,14 +156,20 @@ export async function detectPoseBrowser(image, onProgress, modelId = 'movenet-li
   };
 }
 
-export async function detectPoseAuto(image, file, onProgress, method = 'auto') {
+export async function detectPoseAuto(image, file, onProgress, method = 'auto', selectedModel = null) {
   const useServer = method === 'auto' || method === 'server';
   const useBrowser = method === 'auto' || method === 'browser';
+  const selectedServerModel = selectedModel?.startsWith('movenet-onnx')
+    ? selectedModel
+    : getActiveModel('pose_detection', 'server')?.id || 'movenet-onnx';
+  const selectedBrowserModel = selectedModel && !selectedModel.startsWith('movenet-onnx')
+    ? selectedModel
+    : getActiveModel('pose_detection', 'browser')?.id || 'movenet-lightning';
 
   if (useServer && serverMLAvailable && file) {
     try {
       if (onProgress) onProgress('Detecting pose (server)...', 0);
-      return await detectPoseServer(file, onProgress);
+      return await detectPoseServer(file, onProgress, selectedServerModel);
     } catch (e) {
       if (method === 'server') throw e;
       console.warn('Server pose detection failed, falling back to browser:', e.message);
@@ -172,9 +178,7 @@ export async function detectPoseAuto(image, file, onProgress, method = 'auto') {
 
   if (useBrowser) {
     try {
-      const activeModel = getActiveModel('pose_detection', 'browser');
-      const modelId = activeModel ? activeModel.id : 'movenet-lightning';
-      return await detectPoseBrowser(image, onProgress, modelId);
+      return await detectPoseBrowser(image, onProgress, selectedBrowserModel);
     } catch (e) {
       if (method === 'browser') throw e;
       console.warn('Browser pose detection failed:', e.message);

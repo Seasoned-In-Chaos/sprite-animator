@@ -5,6 +5,7 @@ const useProjectStore = create((set, get) => ({
   projects: [],
   currentProject: null,
   originalImage: null,
+  originalFile: null,
   cleanImage: null,
   joints: null,
   jointSource: null,
@@ -37,6 +38,7 @@ const useProjectStore = create((set, get) => ({
   setCurrentProject: (project) => set({ currentProject: project }),
 
   setOriginalImage: (img) => set({ originalImage: img }),
+  setOriginalFile: (file) => set({ originalFile: file }),
   setCleanImage: (canvas) => set({ cleanImage: canvas }),
 
   setJoints: (joints, source = 'manual') => set({ joints, jointSource: source }),
@@ -50,6 +52,7 @@ const useProjectStore = create((set, get) => ({
   clearProject: () => set({
     currentProject: null,
     originalImage: null,
+    originalFile: null,
     cleanImage: null,
     joints: null,
     jointSource: null,

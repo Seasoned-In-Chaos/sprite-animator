@@ -26,6 +26,10 @@ export async function getMLStatus() {
   return request('/api/ml/status');
 }
 
+export async function downloadMoveNetModel(modelId = 'movenet-onnx') {
+  return request(`/api/ml/models/${encodeURIComponent(modelId)}/download`, { method: 'POST' });
+}
+
 export async function listProjects() {
   return request('/api/projects');
 }
